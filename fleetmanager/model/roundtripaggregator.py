@@ -1279,7 +1279,12 @@ def process_car_roundtrips(
         ids = []
         if qualified_routes is not None:
             ids = [
-                {"ids": rt["ids"], "start_time": rt["start_time"], "end_time": rt["end_time"]}
+                {
+                    "ids": rt["ids"],
+                    "start_time": rt["start_time"],
+                    "end_time": rt["end_time"],
+                    "distance": rt["distance"],
+                }
                 for rt in qualified_routes.to_dict("records")
             ]
         return usage_count, possible_count, usage_distance, possible_distance, ids
