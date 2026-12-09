@@ -22,6 +22,7 @@ from fleetmanager.extractors.mileagebook.updatedb import location_precision_test
 from fleetmanager.extractors.gamfleet.updatedb import location_precision_test as precision_test_gamfleet
 from fleetmanager.extractors.fleetcomplete.updatedb import location_precision_test as precision_test_fleetcomplete
 from fleetmanager.extractors.puma.updatedb import location_precision_test as precision_test_puma
+from fleetmanager.extractors.morema.updatedb import location_precision_test as precision_test_morema
 from fleetmanager.logging import logging
 from fleetmanager.tasks.running_tasks import clear_task_signal, is_task_running
 
@@ -302,7 +303,8 @@ def precision_test(
         "GAMFLEET": {"precision_function": precision_test_gamfleet, "keys_key": "GAMFLEET_KEYS"},
         "FLEETCOMPLETE": {"precision_function": precision_test_fleetcomplete, "keys_key": "FLEETCOMPLETE_KEYS"},
         "PUMA": {'precision_function': precision_test_puma, "keys_key": "PUMA_KEYS"},  # keys only for continuity
-        "SKYHOST_V2": {"precision_function": precision_test_skyhost_v2, "keys_key": "SKYHOST_V2_KEYS"}
+        "SKYHOST_V2": {"precision_function": precision_test_skyhost_v2, "keys_key": "SKYHOST_V2_KEYS"},
+        "MOREMA": {"precision_function": precision_test_morema, "keys_key": "MOREMA_KEYS"},
     }
 
     source_to_extractor = {
@@ -312,6 +314,7 @@ def precision_test(
         "gamfleet": "GAMFLEET",
         "fleetcomplete": "FLEETCOMPLETE",
         "puma": "PUMA",
+        "morema": "MOREMA",
     }
 
     engine = engine_creator()
