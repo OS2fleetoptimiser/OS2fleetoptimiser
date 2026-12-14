@@ -2,6 +2,7 @@ from datetime import date, datetime, time, timedelta
 from io import BytesIO
 
 import pandas as pd
+import pytest
 
 from fleetmanager.statistics.util import (
     get_summed_statistics,
@@ -132,7 +133,8 @@ def test_daily_driving_and_export(db_session):
     ), f"Returned stream is not expected type BytesIO, but {type(stream)}"
 
 
-def test_active_vehicles_excludes_ineligible_cars(db_session):
+@pytest.mark.parametrize("flag", ["disabled", "deleted", "test_vehicle"])
+def test_active_vehicles_excludes_ineligible_cars(db_session, flag):
     since_date = _today - timedelta(days=30)
     before = active_vehicles(since_date, db_session)
 
@@ -141,7 +143,7 @@ def test_active_vehicles_excludes_ineligible_cars(db_session):
         .filter(RoundTrips.start_time > since_date)
         .first()[0]
     )
-    db_session.query(Cars).filter(Cars.id == car_id).update({"disabled": True})
+    db_session.query(Cars).filter(Cars.id == car_id).update({flag: True})
     db_session.commit()
 
     assert active_vehicles(since_date, db_session) == before - 1
