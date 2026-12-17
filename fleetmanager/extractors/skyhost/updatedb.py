@@ -9,6 +9,7 @@ from sqlalchemy import create_engine, or_, text, and_
 from sqlalchemy.orm import sessionmaker
 
 from fleetmanager.extractors.skyhost.util import *
+from fleetmanager.extractors.morema.linking import imeis_moved_to_morema
 from fleetmanager.api.location.schemas import AllowedStart as AllowedStartSchema
 from fleetmanager.data_access import (
     AllowedStarts,
@@ -384,6 +385,7 @@ def set_trackers_v2(ctx, description_fields=None):
 
     cars_in_db = session.query(Cars).all()
     banned_cars = [str(car.id) for car in session.query(Cars.id).filter(or_(Cars.deleted == True, Cars.disabled == True)).all()]
+    moved_to_morema = imeis_moved_to_morema(cars_in_db)
 
     for account_id, api_key in zip(account_ids, api_keys):
         complete_vehicle_list = get_complete_tracker_list(account_id=account_id, api_key=api_key)
@@ -395,6 +397,9 @@ def set_trackers_v2(ctx, description_fields=None):
                 logger.warning(f"Skipping skyhost vehicle {vehicle_from_skyhost.get('id')} without externalId")
                 continue
             imei = str(imei)
+            if imei in moved_to_morema:
+                logger.info(f"Skipping imei {imei}, its vehicle has moved to the Morema extractor")
+                continue
             skyhost_id = vehicle_from_skyhost.get("id")
             car_db = list(filter(lambda car: car.external_id == imei and car.source == "skyhost-v2", cars_in_db))
             if len(car_db) > 1:
@@ -516,9 +521,13 @@ def set_trackers(ctx, description_fields=None):
                 .filter(or_(Cars.deleted == True, Cars.disabled == True), Cars.source == "skyhost-v1")
                 .all()
             ]
+            moved_to_morema = imeis_moved_to_morema(sess.query(Cars).all())
 
         for tracker in trackers.frame.itertuples():
             if str(tracker.ID) in banned_cars:
+                continue
+            if str(tracker.IMEI).strip() in moved_to_morema:
+                logger.info(f"Skipping imei {tracker.IMEI}, its vehicle has moved to the Morema extractor")
                 continue
             plate = tracker.Marker if tracker.Marker is not None and re.match(r"\w{2}\d{5}", str(tracker.Marker)) else None
             if plate is None and 'Description' in trackers.frame.columns:
