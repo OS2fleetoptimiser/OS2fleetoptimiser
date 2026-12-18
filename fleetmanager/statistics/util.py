@@ -1803,15 +1803,19 @@ def get_availability(
     )
 
 
+def _eligible_car_filter():
+    return and_(
+        or_(Cars.disabled.is_(None), Cars.disabled == False),
+        or_(Cars.deleted.is_(None), Cars.deleted == False),
+        or_(Cars.test_vehicle.is_(None), Cars.test_vehicle == False)
+    )
+
+
 def eligible_saved_vehicles(session: Session):
     total_eligible_cars = session.query(
         func.count(Cars.id).label("count")
     ).filter(
-        and_(
-            or_(Cars.disabled.is_(None), Cars.disabled == False),
-            or_(Cars.deleted.is_(None), Cars.deleted == False),
-            or_(Cars.test_vehicle.is_(None), Cars.test_vehicle == False)
-        ),
+        _eligible_car_filter(),
     ).scalar()
     return total_eligible_cars
 
@@ -1821,8 +1825,11 @@ def active_vehicles(since_date: datetime.date, session: Session):
         func.count(
             distinct(RoundTrips.car_id)
         )
+    ).join(
+        Cars, Cars.id == RoundTrips.car_id
     ).filter(
-        RoundTrips.start_time > since_date
+        RoundTrips.start_time > since_date,
+        _eligible_car_filter()
     ).scalar()
     return total_active_vehicles
 
