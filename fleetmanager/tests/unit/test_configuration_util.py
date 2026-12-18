@@ -69,7 +69,7 @@ def test_get_dropdown_data(db_session):
     assert len(fuel_types) == 11
     assert len(leasing_types) == 3
     assert len(locations) == 3
-    assert len(departments) == 2
+    assert len(departments) == 3
 
 
 def test_create_delete_vehicle(db_session):
