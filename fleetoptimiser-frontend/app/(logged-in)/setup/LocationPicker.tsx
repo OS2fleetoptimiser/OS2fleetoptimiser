@@ -69,6 +69,10 @@ function sectionOrder(department?: string) {
     return 0
 }
 
+function addressLabel(count: number) {
+    return `${count} ${count === 1 ? 'adresse' : 'adresser'}`
+}
+
 function entriesOf(forvaltning: string, department: string | undefined, locations: Location[]): SelectedLocation[] {
     return locations.map((loc) => ({ id: loc.id, forvaltning, department }))
 }
@@ -119,7 +123,7 @@ function ForvaltningItem({
                             {name}
                         </Typography>
                         <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.7rem' }}>
-                            {locationCount} adresser
+                            {addressLabel(locationCount)}
                         </Typography>
                     </div>
                     {selectedCount > 0 && (
@@ -231,7 +235,7 @@ function DepartmentHeader({
                     <ExpandMoreIcon fontSize="small" sx={{ color: 'text.secondary' }} />
                 )}
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                    {name} · {addressCount} adresser
+                    {name} · {addressLabel(addressCount)}
                 </Typography>
             </Box>
             <Button
@@ -494,7 +498,7 @@ export default function LocationPicker({ preSelectedLocations, locations, forval
                                         {activeForvaltning}
                                     </Typography>
                                     <Typography variant="caption" color="text.secondary">
-                                        {currentAddressCount} adresser
+                                        {addressLabel(currentAddressCount)}
                                     </Typography>
                                 </div>
                                 <Button
