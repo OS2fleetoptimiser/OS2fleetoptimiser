@@ -30,12 +30,19 @@ export type Forvaltninger = {
     [key: string]: number[];
 };
 
+export type LocationDepartment = {
+    location: number;
+    forvaltning: string;
+    department: string;
+};
+
 export type vehicleLocationFilters<T> = {
     startPeriod: Dayjs;
     endPeriod: Dayjs;
     location?: number;
     locations?: number[];
     forvaltning?: string;
+    department?: string;
     isReset?: boolean;
     selector?: (data: locations) => T;
     callback?: (data: locations) => void;
@@ -60,12 +67,13 @@ export async function fetchVehiclesByLocation<T>(options: vehicleLocationFilters
     if (options.forvaltning) {
         forvaltningQueryParam = `&forvaltning=${encodeURIComponent(options.forvaltning)}`
     }
+    const departmentQueryParam = options.department ? `&department=${encodeURIComponent(options.department)}` : ''
     try {
         const prefix = AxiosBase.defaults.baseURL
         const response = await fetch(
             `${prefix}simulation-setup/locations-vehicles?start_date=${options.startPeriod.format('YYYY-MM-DD')}&end_date=${options.endPeriod
                 .add(1, 'day')
-                .format('YYYY-MM-DD')}${locationQueryParam ? `&${locationQueryParam}` : ''}${forvaltningQueryParam}`
+                .format('YYYY-MM-DD')}${locationQueryParam ? `&${locationQueryParam}` : ''}${forvaltningQueryParam}${departmentQueryParam}`
         ).then((res) => res.json());
         const data = response;
         if (options.callback) {
@@ -128,6 +136,18 @@ export function useGetForvaltninger() {
 
         queryFn: async () => {
             return await AxiosBase.get<Forvaltninger>('/simulation-setup/forvaltninger').then((res) => res.data);
+        },
+
+        refetchOnWindowFocus: false
+    });
+}
+
+export function useGetDepartments() {
+    return useQuery({
+        queryKey: ['alldepartments'],
+
+        queryFn: async () => {
+            return await AxiosBase.get<LocationDepartment[]>('/simulation-setup/departments').then((res) => res.data);
         },
 
         refetchOnWindowFocus: false

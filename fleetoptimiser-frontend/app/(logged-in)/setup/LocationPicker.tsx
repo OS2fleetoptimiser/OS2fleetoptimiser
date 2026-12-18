@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import {
     Box,
+    Collapse,
     Dialog,
     Button,
     TextField,
@@ -13,10 +14,13 @@ import SearchIcon from '@mui/icons-material/Search'
 import CloseIcon from '@mui/icons-material/Close'
 import CheckIcon from '@mui/icons-material/Check'
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import ExpandLessIcon from '@mui/icons-material/ExpandLess'
 import PlaceIcon from '@mui/icons-material/Place'
 
 import { setLocationAddresses } from '@/components/redux/SimulationSlice'
 import { useAppDispatch } from '@/components/redux/hooks'
+import { LocationDepartment } from '@/components/hooks/useGetVehiclesByLocation'
 
 interface Location {
     id: number
@@ -27,20 +31,46 @@ interface Forvaltninger {
     [forvaltningId: string]: number[]
 }
 
+export const NO_DEPARTMENT = 'Ingen afdeling'
+const OTHER_LOCATIONS = 'Øvrige lokationer'
+
 export interface SelectedLocation {
     id: number
     forvaltning: string
+    department?: string
+}
+
+interface DepartmentSection {
+    department?: string
+    locations: Location[]
 }
 
 interface Props {
     locations: Location[]
     forvaltninger?: Forvaltninger
+    departments?: LocationDepartment[]
     onSelectionChange: (items: SelectedLocation[]) => void
     preSelectedLocations: SelectedLocation[]
 }
 
-function isLocationSelected(selections: SelectedLocation[], id: number, forvaltning: string) {
-    return selections.some((sel) => sel.id === id && sel.forvaltning === forvaltning)
+function isSelected(selections: SelectedLocation[], entry: SelectedLocation) {
+    return selections.some(
+        (sel) => sel.id === entry.id && sel.forvaltning === entry.forvaltning && sel.department === entry.department
+    )
+}
+
+function sectionLabel(department?: string) {
+    return department ?? OTHER_LOCATIONS
+}
+
+function sectionOrder(department?: string) {
+    if (department === undefined) return 2
+    if (department === NO_DEPARTMENT) return 1
+    return 0
+}
+
+function entriesOf(forvaltning: string, department: string | undefined, locations: Location[]): SelectedLocation[] {
+    return locations.map((loc) => ({ id: loc.id, forvaltning, department }))
 }
 
 function ForvaltningItem({
@@ -168,6 +198,53 @@ function LocationRow({
     )
 }
 
+function DepartmentHeader({
+    name,
+    addressCount,
+    allSelected,
+    expanded,
+    onToggleAll,
+    onToggleExpanded,
+}: {
+    name: string
+    addressCount: number
+    allSelected: boolean
+    expanded: boolean
+    onToggleAll: () => void
+    onToggleExpanded: () => void
+}) {
+    return (
+        <Box
+            sx={{
+                px: 2,
+                py: 0.5,
+                bgcolor: 'grey.50',
+                borderBottom: '1px solid',
+                borderColor: 'divider',
+            }}
+            className="flex items-center justify-between"
+        >
+            <Box onClick={onToggleExpanded} sx={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 0.5, flex: 1 }}>
+                {expanded ? (
+                    <ExpandLessIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+                ) : (
+                    <ExpandMoreIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+                )}
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                    {name} · {addressCount} adresser
+                </Typography>
+            </Box>
+            <Button
+                size="small"
+                onClick={onToggleAll}
+                sx={{ textTransform: 'none', fontSize: '0.75rem', minWidth: 0, px: 1 }}
+            >
+                {allSelected ? 'Fravælg alle' : 'Vælg alle'}
+            </Button>
+        </Box>
+    )
+}
+
 function EmptyState() {
     return (
         <div className="flex flex-col items-center justify-center h-full text-gray-400">
@@ -179,12 +256,13 @@ function EmptyState() {
     )
 }
 
-export default function LocationPicker({ preSelectedLocations, locations, forvaltninger, onSelectionChange }: Props) {
+export default function LocationPicker({ preSelectedLocations, locations, forvaltninger, departments, onSelectionChange }: Props) {
     const [open, setOpen] = useState(false)
     const [searchQuery, setSearchQuery] = useState('')
     // Local draft -- only committed to parent on "Bekræft"
     const [selectedLocations, setSelectedLocations] = useState<SelectedLocation[]>(preSelectedLocations)
     const [activeForvaltning, setActiveForvaltning] = useState<string | null>(null)
+    const [collapsedSections, setCollapsedSections] = useState<string[]>([])
     const dispatch = useAppDispatch()
 
     // Sync location addresses to Redux for use outside this component
@@ -214,6 +292,31 @@ export default function LocationPicker({ preSelectedLocations, locations, forval
 
     const hasMultipleForvaltninger = sortedForvaltningNames.length > 1
 
+    const sectionsByForvaltning = useMemo(() => {
+        const result: { [forvaltning: string]: DepartmentSection[] } = {}
+        Object.entries(locationsByForvaltning).forEach(([forvaltning, locs]) => {
+            const byDepartment = new Map<string | undefined, Location[]>()
+            locs.forEach((loc) => {
+                const locDepartments = new Set(
+                    (departments ?? [])
+                        .filter((row) => row.location === loc.id && (forvaltning === 'Alle lokationer' || row.forvaltning === forvaltning))
+                        .map((row) => row.department)
+                )
+                const keys = locDepartments.size > 0 ? Array.from(locDepartments) : [undefined]
+                keys.forEach((department) => byDepartment.set(department, [...(byDepartment.get(department) ?? []), loc]))
+            })
+            result[forvaltning] = Array.from(byDepartment, ([department, sectionLocs]) => ({
+                department,
+                locations: [...sectionLocs].sort((a, b) => a.address.localeCompare(b.address)),
+            })).sort(
+                (a, b) =>
+                    sectionOrder(a.department) - sectionOrder(b.department) ||
+                    sectionLabel(a.department).localeCompare(sectionLabel(b.department))
+            )
+        })
+        return result
+    }, [locationsByForvaltning, departments])
+
     const visibleForvaltninger = useMemo(() => {
         const query = searchQuery.toLowerCase()
         return sortedForvaltningNames.filter((name) => {
@@ -224,19 +327,26 @@ export default function LocationPicker({ preSelectedLocations, locations, forval
         })
     }, [sortedForvaltningNames, locationsByForvaltning, searchQuery])
 
-    const currentLocs = useMemo(() => {
+    const currentSections = useMemo(() => {
         if (!activeForvaltning) return []
         const query = searchQuery.toLowerCase()
-        return (locationsByForvaltning[activeForvaltning] ?? [])
-            .filter((loc) => loc.address.toLowerCase().includes(query))
-            .sort((a, b) => a.address.localeCompare(b.address))
-    }, [activeForvaltning, searchQuery, locationsByForvaltning])
+        return (sectionsByForvaltning[activeForvaltning] ?? [])
+            .map((section) => ({
+                ...section,
+                allLocations: section.locations,
+                locations: section.locations.filter((loc) => loc.address.toLowerCase().includes(query)),
+            }))
+            .filter((section) => section.locations.length > 0)
+    }, [activeForvaltning, searchQuery, sectionsByForvaltning])
 
-    const currentAllSelected = activeForvaltning
-        ? (locationsByForvaltning[activeForvaltning] ?? []).every((l) =>
-            isLocationSelected(selectedLocations, l.id, activeForvaltning)
+    const currentAddressCount = new Set(currentSections.flatMap((section) => section.locations.map((loc) => loc.id))).size
+
+    const currentEntries = activeForvaltning
+        ? (sectionsByForvaltning[activeForvaltning] ?? []).flatMap((section) =>
+            entriesOf(activeForvaltning, section.department, section.locations)
         )
-        : false
+        : []
+    const currentAllSelected = currentEntries.length > 0 && currentEntries.every((entry) => isSelected(selectedLocations, entry))
 
     const triggerLabel = preSelectedLocations.length === 0
         ? 'Vælg lokationer...'
@@ -249,24 +359,15 @@ export default function LocationPicker({ preSelectedLocations, locations, forval
         }
     }, [open, sortedForvaltningNames, activeForvaltning])
 
-    const toggleLocation = (id: number, forvaltning: string) => {
-        if (isLocationSelected(selectedLocations, id, forvaltning)) {
-            setSelectedLocations(selectedLocations.filter((sel) => !(sel.id === id && sel.forvaltning === forvaltning)))
-        } else {
-            setSelectedLocations([...selectedLocations, { id, forvaltning }])
-        }
+    const toggleSectionExpanded = (key: string) => {
+        setCollapsedSections((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
     }
 
-    const toggleAllInForvaltning = (forvaltning: string) => {
-        const locs = locationsByForvaltning[forvaltning]
-        const allSelected = locs.every((l) => isLocationSelected(selectedLocations, l.id, forvaltning))
-        if (allSelected) {
-            setSelectedLocations(selectedLocations.filter((sel) => sel.forvaltning !== forvaltning))
+    const toggleEntries = (entries: SelectedLocation[]) => {
+        if (entries.every((entry) => isSelected(selectedLocations, entry))) {
+            setSelectedLocations(selectedLocations.filter((sel) => !isSelected(entries, sel)))
         } else {
-            const toAdd = locs
-                .filter((l) => !isLocationSelected(selectedLocations, l.id, forvaltning))
-                .map((l) => ({ id: l.id, forvaltning }))
-            setSelectedLocations([...selectedLocations, ...toAdd])
+            setSelectedLocations([...selectedLocations, ...entries.filter((entry) => !isSelected(selectedLocations, entry))])
         }
     }
 
@@ -393,12 +494,12 @@ export default function LocationPicker({ preSelectedLocations, locations, forval
                                         {activeForvaltning}
                                     </Typography>
                                     <Typography variant="caption" color="text.secondary">
-                                        {currentLocs.length} adresser
+                                        {currentAddressCount} adresser
                                     </Typography>
                                 </div>
                                 <Button
                                     size="small"
-                                    onClick={() => activeForvaltning && toggleAllInForvaltning(activeForvaltning)}
+                                    onClick={() => toggleEntries(currentEntries)}
                                     sx={{ textTransform: 'none', fontSize: '0.75rem', minWidth: 0, px: 1 }}
                                 >
                                     {currentAllSelected ? 'Fravælg alle' : 'Vælg alle'}
@@ -407,15 +508,39 @@ export default function LocationPicker({ preSelectedLocations, locations, forval
                         )}
 
                         <div className="flex-1 overflow-auto">
-                            {currentLocs.length === 0 && activeForvaltning && <EmptyState />}
-                            {activeForvaltning && currentLocs.map((location) => (
-                                <LocationRow
-                                    key={`${activeForvaltning}-${location.id}`}
-                                    address={location.address}
-                                    selected={isLocationSelected(selectedLocations, location.id, activeForvaltning)}
-                                    onClick={() => toggleLocation(location.id, activeForvaltning)}
-                                />
-                            ))}
+                            {currentSections.length === 0 && activeForvaltning && <EmptyState />}
+                            {activeForvaltning && currentSections.map((section) => {
+                                const sectionEntries = entriesOf(activeForvaltning, section.department, section.allLocations)
+                                const sectionKey = `${activeForvaltning}-${sectionLabel(section.department)}`
+                                const expanded = !departments || searchQuery !== '' || !collapsedSections.includes(sectionKey)
+                                return (
+                                    <div key={sectionKey}>
+                                        {departments && (
+                                            <DepartmentHeader
+                                                name={sectionLabel(section.department)}
+                                                addressCount={section.allLocations.length}
+                                                allSelected={sectionEntries.every((entry) => isSelected(selectedLocations, entry))}
+                                                expanded={expanded}
+                                                onToggleAll={() => toggleEntries(sectionEntries)}
+                                                onToggleExpanded={() => toggleSectionExpanded(sectionKey)}
+                                            />
+                                        )}
+                                        <Collapse in={expanded} timeout="auto" unmountOnExit>
+                                            {section.locations.map((location) => {
+                                                const entry = { id: location.id, forvaltning: activeForvaltning, department: section.department }
+                                                return (
+                                                    <LocationRow
+                                                        key={`${sectionKey}-${location.id}`}
+                                                        address={location.address}
+                                                        selected={isSelected(selectedLocations, entry)}
+                                                        onClick={() => toggleEntries([entry])}
+                                                    />
+                                                )
+                                            })}
+                                        </Collapse>
+                                    </div>
+                                )
+                            })}
                         </div>
                     </div>
                 </div>

@@ -4,8 +4,8 @@ import { DateRangePicker, DateRangeType } from './DateRangePicker';
 import { useAppDispatch, useAppSelector } from '@/components/redux/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import { fetchVehiclesByLocation, useGetForvaltninger, useGetLocations } from '@/components/hooks/useGetVehiclesByLocation';
-import LocationPicker, { SelectedLocation } from './LocationPicker';
+import { fetchVehiclesByLocation, useGetDepartments, useGetForvaltninger, useGetLocations } from '@/components/hooks/useGetVehiclesByLocation';
+import LocationPicker, { NO_DEPARTMENT, SelectedLocation } from './LocationPicker';
 import { Card, Skeleton } from '@mui/material';
 import PageTitle from '@/components/PageTitle';
 import { fetchSimulationSettings, setCars, setEndDate, setLocationForvaltning, setStartDate } from '@/components/redux/SimulationSlice';
@@ -37,12 +37,18 @@ export default function Home() {
     // location stuff
     const { data: onlyLocs, isPending: locationsLoading } = useGetLocations();
     const { data: forvaltninger, isPending: forvaltningerLoading } = useGetForvaltninger();
+    const { data: departments, isPending: departmentsLoading } = useGetDepartments();
 
     const handleLocationChange = (selectedLocations: SelectedLocation[]) => {
         dispatch(setLocationForvaltning(selectedLocations));
 
         const validVehicles = selectedVehicles.filter((vehicle) =>
-            selectedLocations.some((loc) => loc.id === vehicle.location?.id && loc.forvaltning === vehicle.forvaltning)
+            selectedLocations.some(
+                (loc) =>
+                    loc.id === vehicle.location?.id &&
+                    loc.forvaltning === vehicle.forvaltning &&
+                    (loc.department === undefined || loc.department === (vehicle.department || NO_DEPARTMENT))
+            )
         );
 
         dispatch(setCars(validVehicles));
@@ -52,13 +58,14 @@ export default function Home() {
     // vehicle stuff
     const vehicles = useQueries({
         queries: locationForvaltning.map((location) => ({
-            queryKey: ['vehiclesByLocation', startPeriod, endPeriod, location.id, location.forvaltning],
+            queryKey: ['vehiclesByLocation', startPeriod, endPeriod, location.id, location.forvaltning, location.department],
             queryFn: () => {
                 return fetchVehiclesByLocation({
                     startPeriod,
                     endPeriod,
                     location: location.id,
                     forvaltning: location.forvaltning === 'Alle lokationer' ? undefined : location.forvaltning,
+                    department: location.department,
                 })
             },
             staleTime: Infinity,
@@ -93,10 +100,11 @@ export default function Home() {
                         <DateRangePicker range={range} onChange={handleDateChange} />
                     </div>
                     <div className="sm:w-64">
-                        {(forvaltningerLoading || locationsLoading) && <Skeleton variant="rounded" height={40} />}
-                        {onlyLocs && !forvaltningerLoading && (
+                        {(forvaltningerLoading || departmentsLoading || locationsLoading) && <Skeleton variant="rounded" height={40} />}
+                        {onlyLocs && !forvaltningerLoading && !departmentsLoading && (
                             <LocationPicker
                                 forvaltninger={forvaltninger}
+                                departments={departments}
                                 locations={onlyLocs.locations}
                                 preSelectedLocations={locationForvaltning}
                                 onSelectionChange={handleLocationChange}
