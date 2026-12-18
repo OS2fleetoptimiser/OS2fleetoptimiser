@@ -12,7 +12,8 @@ from fleetmanager.simulation_setup import (
     get_location_vehicles,
     get_location_vehicles_loc,
     get_locations,
-    get_forvaltninger
+    get_forvaltninger,
+    get_departments,
 )
 
 from ..dependencies import get_session
@@ -29,6 +30,7 @@ async def locations_vehicles(
     end_date: date,
     locations: Optional[List[int]] = Query(None),
     forvaltning: Optional[str] = Query(None),
+    department: Optional[str] = Query(None),
     session: Session = Depends(get_session),
 ) -> LocationsVehicleList:
     """
@@ -45,7 +47,8 @@ async def locations_vehicles(
                 start_date,
                 end_date,
                 [location],
-                forvaltning
+                forvaltning,
+                department,
             ).locations
 
         result = LocationsVehicleList(locations=location_vehicles)
@@ -71,3 +74,12 @@ async def api_forvaltninger(session: Session = Depends(get_session)):
     Used initially on the setup page.
     """
     return get_forvaltninger(session)
+
+
+@router.get("/departments")
+async def api_departments(session: Session = Depends(get_session)):
+    """
+    Get the unique combinations of location, forvaltning and department.
+    Used initially on the setup page.
+    """
+    return get_departments(session)

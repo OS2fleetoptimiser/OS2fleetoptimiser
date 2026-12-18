@@ -23,23 +23,22 @@ from fleetmanager.data_access.dbschema import (
 # calibrated to real fleet data: median ~7.4 km / 52 min ≈ 0.14 km/min for cars.
 _BASE_SPEED = {1: 0.12, 2: 0.20, 3: 0.30, 4: 0.25}
 
-departments = ["Hjemmepleje", "Teknik og Miljø"]
 forvaltninger = ["Social og Sundhed", "Teknik og Miljø"]
 
 fleet_spec = [
-    {"id": 0, "type": 3, "make": "VW", "model": "e-Golf", "trips_per_day": 7, "km_aar": 22000.0,
+    {"id": 0, "department": "Hjemmepleje", "type": 3, "make": "VW", "model": "e-Golf", "trips_per_day": 7, "km_aar": 22000.0,
      "omkostning_aar": 61000.0, "wltp_el": 220, "wltp_fossil": None, "test_vehicle": False, "has_location": True},
-    {"id": 1, "type": 3, "make": "Renault", "model": "Zoe", "trips_per_day": 2, "km_aar": 22000.0,
+    {"id": 1, "department": "Vej og Park", "type": 3, "make": "Renault", "model": "Zoe", "trips_per_day": 2, "km_aar": 22000.0,
      "omkostning_aar": 61000.0, "wltp_el": 185, "wltp_fossil": None, "test_vehicle": False, "has_location": True},
-    {"id": 2, "type": 4, "make": "Toyota", "model": "Yaris", "trips_per_day": 7, "km_aar": 18000.0,
+    {"id": 2, "department": "Hjemmepleje", "type": 4, "make": "Toyota", "model": "Yaris", "trips_per_day": 7, "km_aar": 18000.0,
      "omkostning_aar": 47000.0, "wltp_el": None, "wltp_fossil": 20.2, "test_vehicle": False, "has_location": True},
-    {"id": 3, "type": 4, "make": "Skoda", "model": "Octavia", "trips_per_day": 2, "km_aar": 18000.0,
+    {"id": 3, "department": "Vej og Park", "type": 4, "make": "Skoda", "model": "Octavia", "trips_per_day": 2, "km_aar": 18000.0,
      "omkostning_aar": 47000.0, "wltp_el": None, "wltp_fossil": 19.8, "test_vehicle": False, "has_location": True},
-    {"id": 4, "type": 1, "make": "Principia", "model": "Citybike", "trips_per_day": 0, "km_aar": 3000.0,
+    {"id": 4, "department": "Hjemmepleje", "type": 1, "make": "Principia", "model": "Citybike", "trips_per_day": 0, "km_aar": 3000.0,
      "omkostning_aar": 2000.0, "wltp_el": None, "wltp_fossil": None, "test_vehicle": True, "has_location": False},
-    {"id": 5, "type": 3, "make": "Hyundai", "model": "Kona", "trips_per_day": 0, "km_aar": 22000.0,
+    {"id": 5, "department": "Vej og Park", "type": 3, "make": "Hyundai", "model": "Kona", "trips_per_day": 0, "km_aar": 22000.0,
      "omkostning_aar": 61000.0, "wltp_el": 190, "wltp_fossil": None, "test_vehicle": True, "has_location": False},
-    {"id": 6, "type": 3, "make": "Renault", "model": "Zoe", "trips_per_day": 0, "km_aar": 22000.0,
+    {"id": 6, "department": "Sygepleje", "type": 3, "make": "Renault", "model": "Zoe", "trips_per_day": 0, "km_aar": 22000.0,
      "omkostning_aar": 61000.0, "wltp_el": 185, "wltp_fossil": None, "test_vehicle": False,
      "has_location": True},
 ]
@@ -206,7 +205,7 @@ def seed_cars(
                     start_leasing=start_leasing,
                     end_leasing=end_leasing,
                     km_aar=spec["km_aar"],
-                    department=departments[i % len(departments)],
+                    department=spec["department"],
                     deleted=False,
                     disabled=False,
                     test_vehicle=spec["test_vehicle"],

@@ -67,6 +67,31 @@ def get_forvaltninger(session: Session):
     }
 
 
+NO_DEPARTMENT = "Ingen afdeling"
+
+
+def get_departments(session: Session):
+    """
+    returning the unique combinations of location, forvaltning and department
+    """
+    department_query = (
+        session.query(Cars.location, Cars.forvaltning, Cars.department)
+        .where(Cars.location.isnot(None))
+        .where(Cars.disabled != True)
+        .where(Cars.deleted != True)
+        .group_by(Cars.location, Cars.forvaltning, Cars.department)
+    )
+
+    return [
+        {
+            "location": location,
+            "forvaltning": forvaltning or "Ingen Forvaltning",
+            "department": department or NO_DEPARTMENT,
+        }
+        for location, forvaltning, department in department_query
+    ]
+
+
 def get_location_vehicles(
     session: Session,
     start_date: date,
@@ -259,14 +284,27 @@ def get_location_vehicles_loc(
     end_date: date,
     location_ids: list[int],
     forvaltning: str | None = None,
+    department: str | None = None,
 ) -> LocationsVehicleList | None:
+    car_filters = []
+    if forvaltning:
+        car_filters.append(
+            Cars.forvaltning == forvaltning if forvaltning != "Ingen Forvaltning" else Cars.forvaltning.is_(None)
+        )
+    if department:
+        car_filters.append(
+            Cars.department == department
+            if department != NO_DEPARTMENT
+            else or_(Cars.department.is_(None), Cars.department == "")
+        )
+
     # køretøjer der har kørt i den valgte periode
     contributed_vehicles_query = (
         session.query(RoundTrips.car_id)
     )
-    if forvaltning:
+    if car_filters:
         contributed_vehicles_query = contributed_vehicles_query.join(Cars, RoundTrips.car_id == Cars.id).filter(
-            Cars.forvaltning == forvaltning if forvaltning != "Ingen Forvaltning" else Cars.forvaltning.is_(None)
+            *car_filters
         )
 
     contributed_vehicles = contributed_vehicles_query.filter(
@@ -277,13 +315,8 @@ def get_location_vehicles_loc(
 
     other_cars_query = (
         session.query(Cars.id)
-        .filter(Cars.id.not_in(contributed_vehicles), Cars.location.in_(location_ids))
+        .filter(Cars.id.not_in(contributed_vehicles), Cars.location.in_(location_ids), *car_filters)
     )
-
-    if forvaltning:
-        other_cars_query = other_cars_query.filter(
-            Cars.forvaltning == forvaltning if forvaltning != "Ingen Forvaltning" else Cars.forvaltning.is_(None)
-        )
 
     # all other cars
     other_cars = [
