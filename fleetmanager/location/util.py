@@ -23,6 +23,7 @@ from fleetmanager.extractors.gamfleet.updatedb import location_precision_test as
 from fleetmanager.extractors.fleetcomplete.updatedb import location_precision_test as precision_test_fleetcomplete
 from fleetmanager.extractors.puma.updatedb import location_precision_test as precision_test_puma
 from fleetmanager.extractors.morema.updatedb import location_precision_test as precision_test_morema
+from fleetmanager.extractors.gpsconnector.updatedb import location_precision_test as precision_test_gpsconnector
 from fleetmanager.logging import logging
 from fleetmanager.tasks.running_tasks import clear_task_signal, is_task_running
 
@@ -305,6 +306,7 @@ def precision_test(
         "PUMA": {'precision_function': precision_test_puma, "keys_key": "PUMA_KEYS"},  # keys only for continuity
         "SKYHOST_V2": {"precision_function": precision_test_skyhost_v2, "keys_key": "SKYHOST_V2_KEYS"},
         "MOREMA": {"precision_function": precision_test_morema, "keys_key": "MOREMA_KEYS"},
+        "GPSCONNECTOR": {"precision_function": precision_test_gpsconnector, "keys_key": "GPS_CONNECTOR_KEYS"},
     }
 
     source_to_extractor = {
@@ -315,6 +317,7 @@ def precision_test(
         "fleetcomplete": "FLEETCOMPLETE",
         "puma": "PUMA",
         "morema": "MOREMA",
+        "gpsconnector": "GPSCONNECTOR",
     }
 
     engine = engine_creator()
